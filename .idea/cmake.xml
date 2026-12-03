@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CMakeSharedSettings">
+    <configurations>
+      <configuration PROFILE_NAME="Arduino-AVR" ENABLED="true" CONFIG_NAME="Debug" TOOLCHAIN_NAME="MinGW" GENERATION_OPTIONS="-G Ninja -DMAKERS_LLN_NATIVE_TESTS=OFF" />
+      <configuration PROFILE_NAME="Native-Tests" ENABLED="true" CONFIG_NAME="Debug" TOOLCHAIN_NAME="MinGW" GENERATION_OPTIONS="-G Ninja -DMAKERS_LLN_NATIVE_TESTS=ON" />
+      <configuration PROFILE_NAME="Native-Tests-Coverage" ENABLED="true" CONFIG_NAME="Debug" TOOLCHAIN_NAME="MinGW" GENERATION_OPTIONS="-G Ninja -DMAKERS_LLN_NATIVE_TESTS=ON -DCMAKE_CXX_FLAGS=--coverage -DCMAKE_C_FLAGS=--coverage" />
+    </configurations>
+  </component>
+</project>
