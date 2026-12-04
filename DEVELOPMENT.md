@@ -1,7 +1,7 @@
 # 🛠️ Development Guide — MakersLLN MRW
 
 > Developer runbook for building, testing, debugging and publishing `makers-lln-mrw`.
-> Updated: 4 December 2026 · Revision 3 · First release target: `0.1.0`.
+> Updated: 4 December 2026 · Revision 4 · First release target: `0.1.0`.
 
 Repository: https://github.com/licheez/makers-lln-mrw
 
@@ -17,7 +17,8 @@ Repository: https://github.com/licheez/makers-lln-mrw
 8. [Serial monitor](#-serial-monitor)
 9. [Troubleshooting](#-troubleshooting)
 10. [Library validation](#-library-validation)
-11. [Publication](#-publication)
+11. [Independent installation test](#-independent-installation-test)
+12. [Publication](#-publication)
 
 ## 📦 Prerequisites
 
@@ -192,7 +193,7 @@ Open the serial monitor in Arduino IDE or use Arduino CLI. The current `BasicExe
 arduino-cli monitor --port COM3 --config baudrate=9600
 ```
 
-Expected behaviour, based on the inspected sketch:
+Observed behaviour on Arduino Nano on 4 December 2026:
 
 | Operation | Data | Notification |
 | --- | --- | --- |
@@ -200,7 +201,7 @@ Expected behaviour, based on the inspected sketch:
 | `divide(10, 3)` | `3` | Warning: Integer division truncated the result |
 | `divide(10, 0)` | No data | Error: Division by zero |
 
-The sketch also prints the success flag and severity character. The exact full serial transcript has not been independently captured during this review. Reset the Nano if the startup output was missed. Close the monitor before uploading again.
+The success flags and severity characters were verified in Arduino IDE during the independent installation test below. Reset the Nano if the startup output was missed. Close the monitor before uploading again.
 
 ## 🔧 Troubleshooting
 
@@ -316,7 +317,66 @@ Expected result: `False`. Cleanup was confirmed by the maintainer on 4 December 
 
 Repeat the clean-clone validation against the final committed release candidate if files change. This check verifies lint compliance, not compilation or acceptance into the Library Manager.
 
-Resolve errors and review warnings. Install the library independently in a clean Arduino environment and compile `BasicExecution` without relying on CLion or the monorepo. Avoid duplicate installed copies that could mask packaging errors.
+Resolve errors and review warnings. Perform the independent installation test below. Avoid duplicate installed copies that could mask packaging errors.
+
+## 🧰 Independent installation test
+
+**Verified on 4 December 2026:** GitHub ZIP installation, compilation, upload and physical execution using Arduino IDE 2.3.11 and an Arduino Nano (COM3). No CLion or CMake build was required for this workflow.
+
+### Download and install
+
+1. Open https://github.com/licheez/makers-lln-mrw.
+2. Select **Code → Download ZIP** and save the archive in Downloads. Do not extract it.
+3. In Arduino IDE, select **Sketch → Include Library → Add .ZIP Library…** and select the downloaded archive.
+4. Confirm the output `Library installed`.
+5. Open **File → Examples → MakersLlnMrw → BasicExecution** under the custom libraries section.
+
+For repeat tests, check for previously installed copies of the library to avoid accidentally compiling against another version. The exact installed library path was not independently audited in this test.
+
+### Compile and upload
+
+1. Select the Arduino Nano and the actual serial port (COM3 in the verified test). Use the processor/bootloader setting appropriate for the board.
+2. Click **Verify** and check the compilation output.
+3. Close Cura completely if running, then click **Upload**.
+4. Open **Serial Monitor**, select **9600 baud**, and reset the board if the startup output was missed.
+
+### 📊 Recorded memory baseline
+
+| Resource | Used | Capacity | Remaining |
+| --- | ---: | ---: | ---: |
+| Flash (program storage) | 2,636 bytes (8.6%) | 30,720 bytes | 28,084 bytes |
+| SRAM (global variables) | 432 bytes (21.1%) | 2,048 bytes | 1,616 bytes |
+
+These figures are for the complete `BasicExecution` sketch, not the isolated cost of MRW. Remaining SRAM is shared by the stack and dynamic allocations; peak runtime usage was not measured. Record the board core and toolchain versions for future controlled comparisons; they were not recorded in this test.
+
+### 🖥️ Verified serial output
+
+```text
+MakersLLN MRW - Basic Execution
+
+Example 1: divide(10, 2)
+Success: true
+Severity: I
+Data: 5
+[I] Division completed successfully
+
+Example 2: divide(10, 3)
+Success: true
+Severity: W
+Data: 3
+[W] Integer division truncated the result
+
+Example 3: divide(10, 0)
+Success: false
+Severity: E
+[E] Division by zero
+```
+
+All three scenarios passed on the physical Nano. This validates the tested GitHub ZIP installation on AVR, not every architecture declared in `library.properties`.
+
+### After Library Manager registration
+
+Before testing the indexed release, remove the manually installed MRW copy from the Arduino sketchbook libraries directory after verifying its exact location. Then install the published version through Library Manager and repeat the example test. This follow-up remains pending.
 
 ## 🚀 Publication
 
@@ -324,7 +384,7 @@ Resolve errors and review warnings. Install the library independently in a clean
 
 - [ ] Verify `git status`, README, MIT license, example and metadata.
 - [ ] Run native tests, AVR compilation, physical Nano test and Arduino Lint.
-- [ ] Validate an independent installation.
+- [x] Validate an independent installation (GitHub ZIP, 4 December 2026; repeat for the indexed release).
 - [ ] Confirm `version=0.1.0` in `library.properties`.
 - [ ] Commit and push the reviewed changes.
 - [ ] Create Git tag `v0.1.0` on the release commit and push it.
