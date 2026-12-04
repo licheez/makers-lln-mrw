@@ -1,7 +1,7 @@
 # 🛠️ Development Guide — MakersLLN MRW
 
 > Developer runbook for building, testing, debugging and publishing `makers-lln-mrw`.
-> Baseline: 4 December 2026 · First release target: `0.1.0`.
+> Updated: 4 December 2026 · First release target: `0.1.0`.
 
 Repository: https://github.com/licheez/makers-lln-mrw
 
@@ -45,6 +45,7 @@ Verify the tools in a PowerShell terminal:
 git --version
 cmake --version
 arduino-cli version
+arduino-lint --version
 arduino-cli config dump
 arduino-cli core list
 arduino-cli board list
@@ -59,17 +60,59 @@ arduino-cli core install arduino:avr
 
 In CLion, open **Settings → Build, Execution, Deployment → Toolchains** and verify the native compiler, CMake, build tool and debugger. Then open **CMake** under the same settings category and configure the profiles below.
 
+### Install Arduino Lint on Windows
+
+The following installation was verified on 4 December 2026 with Arduino Lint 1.3.0.
+
+1. Open the [official installation page](https://arduino.github.io/arduino-lint/latest/installation/).
+2. Download the Windows 64-bit release archive.
+3. Extract `arduino-lint.exe` to `C:\Tools\ArduinoLint` (our local convention, not an Arduino requirement).
+4. Verify the executable directly:
+
+```powershell
+& "C:\Tools\ArduinoLint\arduino-lint.exe" --version
+```
+
+5. Press **Windows + R**, enter `sysdm.cpl`, and open **Advanced → Environment Variables**.
+6. Edit the user `Path` variable and add `C:\Tools\ArduinoLint` as a new entry. Preserve existing entries.
+7. Close and restart CLion completely to refresh its environment.
+8. Verify from the CLion terminal:
+
+```powershell
+arduino-lint --version
+```
+
+Recorded output:
+
+```text
+1.3.0 2024-12-19T08:48:17Z
+```
+
 ## 🧩 CMake profiles
 
 | Profile | CMake option | Build directory | Purpose |
 | --- | --- | --- | --- |
 | `Arduino-AVR` | `-DMAKERS_LLN_NATIVE_TESTS=OFF` | `cmake-build-arduino-avr` | AVR cross-compilation |
 | `Native-Tests` | `-DMAKERS_LLN_NATIVE_TESTS=ON` | `cmake-build-native-tests` | Host unit tests and debugging |
-| `Native-Tests-Coverage` | `-DMAKERS_LLN_NATIVE_TESTS=ON` plus coverage instrumentation | Dedicated coverage directory | Coverage measurement |
+| `Native-Tests-Coverage` | `-DMAKERS_LLN_NATIVE_TESTS=ON` plus coverage instrumentation | `cmake-build-native-tests-coverage` | Coverage measurement |
 
 Select the appropriate profile in CLion before building. Keep native and AVR build directories separate because they use different compilers and CMake caches.
 
-The exact coverage flags and toolchain must be checked against the existing working CLion configuration before reproducing that profile on another computer. Profile names and native test options were established in the development workspace; confirm they are also available in this standalone repository.
+The shared configuration in `.idea/cmake.xml` was inspected on 4 December 2026. All three profiles are enabled and use the `Debug` configuration, the `MinGW` toolchain and the Ninja generator. No machine-specific absolute paths occur in that file. On another workstation, configure a CLion toolchain named `MinGW`.
+
+Exact CMake generation options:
+
+| Profile | Generation options |
+| --- | --- |
+| `Arduino-AVR` | `-G Ninja -DMAKERS_LLN_NATIVE_TESTS=OFF` |
+| `Native-Tests` | `-G Ninja -DMAKERS_LLN_NATIVE_TESTS=ON` |
+| `Native-Tests-Coverage` | `-G Ninja -DMAKERS_LLN_NATIVE_TESTS=ON -DCMAKE_CXX_FLAGS=--coverage -DCMAKE_C_FLAGS=--coverage` |
+
+Inspect the shared settings with:
+
+```powershell
+Get-Content .idea/cmake.xml
+```
 
 ## 🧪 Native unit tests
 
@@ -96,7 +139,7 @@ In CLion, select `Native-Tests`, build the `makers-lln-mrw-unit-tests` target an
 
 **Recorded baseline:** 100% line coverage, 77% branch coverage.
 
-These are historical results, not release thresholds. Exact instrumentation flags and a portable command-line coverage procedure remain to be documented from the working configuration.
+These are historical results, not release thresholds. The exact instrumentation flags are recorded in the CMake profiles section above. A portable command-line coverage reporting procedure remains to be validated.
 
 ## 🐞 Debugging
 
@@ -143,19 +186,29 @@ Expected result: successful compilation and upload, followed by execution of the
 
 ## 🖥️ Serial monitor
 
-Open the serial monitor in Arduino IDE or use Arduino CLI. The example below assumes 9600 baud; use the actual value in `Serial.begin(...)` in `BasicExecution.ino`.
+Open the serial monitor in Arduino IDE or use Arduino CLI. The current `BasicExecution.ino` explicitly calls `Serial.begin(9600)`. Configure the monitor at 9600 baud and substitute the actual board port for `COM3`.
 
 ```powershell
 arduino-cli monitor --port COM3 --config baudrate=9600
 ```
 
-Verify the output against the example's expected behaviour. Close the monitor before uploading again. The exact expected output and baud rate should be recorded after checking the final example source.
+Expected behaviour, based on the inspected sketch:
+
+| Operation | Data | Notification |
+| --- | --- | --- |
+| `divide(10, 2)` | `5` | Info: Division completed successfully |
+| `divide(10, 3)` | `3` | Warning: Integer division truncated the result |
+| `divide(10, 0)` | No data | Error: Division by zero |
+
+The sketch also prints the success flag and severity character. The exact full serial transcript has not been independently captured during this review. Reset the Nano if the startup output was missed. Close the monitor before uploading again.
 
 ## 🔧 Troubleshooting
 
 | Symptom | Action |
 | --- | --- |
 | `arduino-cli` not found | Install Arduino CLI, check PATH, restart CLion or the terminal. |
+| `arduino-lint` not found | Install Arduino Lint, add its directory to the user PATH and restart CLion. |
+| Arduino Lint `LS007` | Check whether generated executables are tracked by Git; validate a clean clone rather than deleting development build directories. |
 | AVR core missing | Run `arduino-cli core install arduino:avr`. |
 | CMake uses the wrong compiler | Select the correct profile; reset its CMake cache if needed. |
 | `Executable is not specified` | Select the native test executable target in Run → Edit Configurations. |
@@ -189,11 +242,53 @@ This is the expected minimum layout, not an exhaustive inventory; retain the CMa
 
 Verify `library.properties`, particularly `name`, `version`, `author`, `maintainer`, `sentence`, `paragraph`, `category`, `url`, `architectures` and `includes`. Use `contact@makerslln.be` as the official contact. Confirm the architecture declaration reflects actual compatibility rather than assuming all platforms have been tested.
 
-Run from the root:
+### Preflight Git and metadata checks
+
+From the development repository root:
+
+```powershell
+git status
+git ls-files
+Get-Content library.properties
+Get-Content README.md -Encoding UTF8
+Get-Content examples/BasicExecution/BasicExecution.ino -Encoding UTF8
+```
+
+These checks were performed on 4 December 2026. The tracked file list contained no generated executables. `library.properties` declares version `0.1.0`, library name `MakersLlnMrw`, and `architectures=*`; this declaration does not mean every architecture has been tested. The README was subsequently updated with an API example and development guide link. Explicit UTF-8 decoding avoids garbled icons in Windows PowerShell.
+
+### Arduino Lint: strict first-submission validation
 
 ```powershell
 arduino-lint --compliance strict --library-manager submit
 ```
+
+`strict` selects the strict compliance level; `submit` selects first-time Library Manager submission rules.
+
+**Observed result on 4 December 2026:** the development directory produced one error (`LS007`) and zero warnings. Six generated `.exe` files under `cmake-build-native-tests` and `cmake-build-native-tests-coverage` triggered the error. The `BasicExecution` sketch passed lint with no errors or warnings. Arduino Lint inspects physical files, including untracked build artifacts. Do not delete the development build directories merely to satisfy lint.
+
+### Validate a clean local clone (pending verification)
+
+The proposed next step is to lint a fresh clone of the committed release candidate. This avoids generated files and preserves the CLion development workspace. The following procedure has not yet been executed as of this update.
+
+From the development repository root, review `git status` and commit any intended changes first. A local clone includes committed content, not uncommitted changes.
+
+```powershell
+$lintDir = Join-Path $env:TEMP "makers-lln-mrw-lint"
+git clone --local . "$lintDir"
+```
+
+Use a new destination if that directory already exists. Only continue if the clone succeeds. Then run:
+
+```powershell
+Push-Location "$lintDir"
+try {
+    arduino-lint --compliance strict --library-manager submit
+} finally {
+    Pop-Location
+}
+```
+
+Target result: zero errors and zero warnings for both the library and the example. Record the actual result before marking validation complete. Repeat against the final committed release candidate if files change.
 
 Resolve errors and review warnings. Install the library independently in a clean Arduino environment and compile `BasicExecution` without relying on CLion or the monorepo. Avoid duplicate installed copies that could mask packaging errors.
 
