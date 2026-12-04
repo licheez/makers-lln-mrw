@@ -1,7 +1,7 @@
 # 🛠️ Development Guide — MakersLLN MRW
 
 > Developer runbook for building, testing, debugging and publishing `makers-lln-mrw`.
-> Updated: 4 December 2026 · First release target: `0.1.0`.
+> Updated: 4 December 2026 · Revision 3 · First release target: `0.1.0`.
 
 Repository: https://github.com/licheez/makers-lln-mrw
 
@@ -266,29 +266,55 @@ arduino-lint --compliance strict --library-manager submit
 
 **Observed result on 4 December 2026:** the development directory produced one error (`LS007`) and zero warnings. Six generated `.exe` files under `cmake-build-native-tests` and `cmake-build-native-tests-coverage` triggered the error. The `BasicExecution` sketch passed lint with no errors or warnings. Arduino Lint inspects physical files, including untracked build artifacts. Do not delete the development build directories merely to satisfy lint.
 
-### Validate a clean local clone (pending verification)
+### Validate a clean local clone (verified)
 
-The proposed next step is to lint a fresh clone of the committed release candidate. This avoids generated files and preserves the CLion development workspace. The following procedure has not yet been executed as of this update.
+**Verified on 4 December 2026 with Arduino Lint 1.3.0.** Lint a fresh clone of the committed release candidate to avoid generated files and preserve the CLion development workspace.
 
-From the development repository root, review `git status` and commit any intended changes first. A local clone includes committed content, not uncommitted changes.
+From the development repository root, review `git status` and commit any intended changes first. A local clone includes committed content, not uncommitted changes. Keep the same PowerShell session throughout.
+
+1. Prepare and inspect the temporary destination:
 
 ```powershell
 $lintDir = Join-Path $env:TEMP "makers-lln-mrw-lint"
+$lintDir
+```
+
+If the destination already exists, choose a new destination before cloning.
+
+2. Create the local clone:
+
+```powershell
 git clone --local . "$lintDir"
 ```
 
-Use a new destination if that directory already exists. Only continue if the clone succeeds. Then run:
+Only proceed if cloning succeeds (`done.`).
+
+3. Inspect the clone:
 
 ```powershell
-Push-Location "$lintDir"
-try {
-    arduino-lint --compliance strict --library-manager submit
-} finally {
-    Pop-Location
-}
+Get-ChildItem -Path $lintDir -Force
 ```
 
-Target result: zero errors and zero warnings for both the library and the example. Record the actual result before marking validation complete. Repeat against the final committed release candidate if files change.
+Expect the committed sources, examples, tests, configuration and documentation, without `cmake-build-*` directories.
+
+4. Run strict first-submission validation directly against the clone:
+
+```powershell
+arduino-lint --compliance strict --library-manager submit "$lintDir"
+```
+
+**Observed result:** zero errors and zero warnings for both the library and `BasicExecution`; the overall result was `Linter results for projects: no errors or warnings`. The LS007 error observed in the development directory was eliminated without deleting any build artifacts.
+
+5. Once the results have been reviewed, verify that `$lintDir` points to the disposable temporary clone (not the development repository), then remove it:
+
+```powershell
+Remove-Item -LiteralPath $lintDir -Recurse -Force
+Test-Path -LiteralPath $lintDir
+```
+
+Expected result: `False`. Cleanup was confirmed by the maintainer on 4 December 2026.
+
+Repeat the clean-clone validation against the final committed release candidate if files change. This check verifies lint compliance, not compilation or acceptance into the Library Manager.
 
 Resolve errors and review warnings. Install the library independently in a clean Arduino environment and compile `BasicExecution` without relying on CLion or the monorepo. Avoid duplicate installed copies that could mask packaging errors.
 
