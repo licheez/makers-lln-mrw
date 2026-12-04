@@ -1,3 +1,4 @@
+
 cmake_minimum_required(VERSION 3.20)
 
 option(MAKERS_LLN_NATIVE_TESTS
@@ -59,6 +60,40 @@ else()
             ARDUINO_ARCH_AVR
             ARDUINO_${ARDUINO_BOARD}
             F_CPU=${ARDUINO_F_CPU}
+    )
+
+    # BasicExecution sketch
+    set(BASIC_EXECUTION_SKETCH
+            "${CMAKE_CURRENT_SOURCE_DIR}/examples/BasicExecution/BasicExecution.ino"
+    )
+
+    # Treat Arduino sketch as C++ for IDE code analysis
+    set_source_files_properties(
+            "${BASIC_EXECUTION_SKETCH}"
+            PROPERTIES LANGUAGE CXX
+    )
+
+    # IDE indexing target
+    add_library(BasicExecution-IDE OBJECT EXCLUDE_FROM_ALL
+            "${BASIC_EXECUTION_SKETCH}"
+    )
+
+    target_link_libraries(BasicExecution-IDE PRIVATE
+            makers-lln-mrw
+            arduino-framework
+    )
+
+    # Actual Arduino compilation
+    add_custom_target(BasicExecution
+            COMMAND "${ARDUINO_CLI}" compile
+            --fqbn "${ARDUINO_FQBN}"
+            --library "${CMAKE_CURRENT_SOURCE_DIR}"
+            --build-path "${CMAKE_CURRENT_BINARY_DIR}/BasicExecution"
+            "${CMAKE_CURRENT_SOURCE_DIR}/examples/BasicExecution"
+
+            COMMENT "Compiling BasicExecution Arduino example"
+            USES_TERMINAL
+            VERBATIM
     )
 
 endif()
